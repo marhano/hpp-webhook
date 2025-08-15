@@ -1,0 +1,105 @@
+﻿
+@{
+    ViewBag.Title = "Portal";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="text-center my-3">
+    <span id="timerLabel" style="font-size:1.5em; font-weight:bold;">03:00</span>
+</div>
+
+<div class="modal fade" id="successModal" tabindex="-1" role="dialog" aria-labelledby="successModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="successModalLabel">Success</h5>
+            </div>
+            <div class="modal-body">
+                VIN and PAN match!
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-dismiss="successModal">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="expiredModal" tabindex="-1" role="dialog" aria-labelledby="expiredModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="expiredModalLabel">Session Expired</h5>
+            </div>
+            <div class="modal-body">
+                Your session has expired. Please try again.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+
+    <script>
+        var vin = '@Request.QueryString["vin"]' || '0';
+        localStorage.setItem('vin', vin);
+        var matchFound = false;
+        var timerId = null;
+        var expireTimerId = null;
+        var countdown = 180;
+        var timerInterval = null;
+
+        function updateTimerDisplay() {
+            var minutes = Math.floor(countdown / 60);
+            var seconds = countdown % 60;
+            var formatted = (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+            document.getElementById('timerLabel').textContent = formatted;
+        }
+
+        function startCountdown() {
+            updateTimerDisplay();
+            timerInterval = setInterval(function () {
+                if (countdown > 0) {
+                    countdown--;
+                    updateTimerDisplay();
+                }
+                if (countdown === 0) {
+                    clearInterval(timerInterval);
+                }
+            }, 1000);
+        }
+
+        function checkPanMatch() {
+            $.get('@Url.Action("GetLatestPan", "Webhook")', function (data) {
+                var vin = localStorage.getItem('vin');
+                if (data.pan && vin && data.pan === vin) {
+                    matchFound = true;
+                    clearTimeout(expireTimerId);
+                    clearInterval(timerInterval);
+                    clearTimeout(timerId);
+                    $('#successModal').modal('show');
+                } else {
+                    timerId = setTimeout(checkPanMatch, 2000); // check every 2 seconds if may updated na PAN
+                }
+            });
+        }
+
+        $(function () {
+            //start timer
+            expireTimerId = setTimeout(function () {
+                if (!matchFound) {
+                    clearInterval(timerInterval);
+                    clearTimeout(timerId);
+                    $('#expiredModal').modal('show');
+                }
+            }, 180000);
+
+            startCountdown();
+            checkPanMatch();
+        });
+    </script>
+
+}
+
