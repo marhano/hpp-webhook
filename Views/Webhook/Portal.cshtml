@@ -87,8 +87,10 @@
                         //if nagmatch then send the webhook response sa other client
                         $.ajax({
                             url: '@Url.Action("Send", "Webhook")',
+                            contentType: 'application/json',
                             type: 'POST',
-                            data: obj,
+                            dataType: 'json',
+                            data: JSON.stringify(obj),
                             success: function (response) {
                                 console.log('Webhook sent:', response);
                             },

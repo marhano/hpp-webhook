@@ -10,6 +10,17 @@ using System.Web.Script.Serialization;
 
 namespace hpp_webhook.Controllers
 {
+    public class Notif
+    {
+        public string PAN { get; set; }
+        public string OPITransactionID { get; set; }
+        public string TraceNumber { get; set; }
+        public string DateTime { get; set; }
+        public string PostedAmount { get; set; }
+        public string CurrencyCode { get; set; }
+        public string TranType { get; set; }
+    }
+
     public class WebhookController : Controller
     {
         private readonly string _encryptionKey = "mysamplepankeyforencryption11111";
@@ -59,7 +70,7 @@ namespace hpp_webhook.Controllers
         }
 
         [HttpPost]
-        public JsonResult Send(dynamic data)
+        public JsonResult Send(Notif data)
         {
             try
             {
@@ -68,10 +79,18 @@ namespace hpp_webhook.Controllers
                     throw new Exception("No data received.");
                 }
 
+                var panValue = data.PAN as string;
+
+                if (!string.IsNullOrEmpty(panValue))
+                {
+                    string encryptedPan = encrypt(panValue);
+                    data.PAN = encryptedPan;
+                }
+
                 //send the data to client webhook url
                 //this is a placeholder for actual sending logic, e.g., using HttpClient to POST to a URL.
 
-                return new JsonResult { Data = new { success = true, message = "Data received successfully." }, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+                return new JsonResult { Data = new { success = true, message = "Data received successfully.", data }, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
             }
             catch (Exception ex)
             {
@@ -115,6 +134,34 @@ namespace hpp_webhook.Controllers
                     return srDecrypt.ReadToEnd();
                 }
             }
+        }
+
+        private string encrypt(string data)
+        {
+            byte[] key = Encoding.UTF8.GetBytes(_encryptionKey);
+            byte[] iv = _encryptionIV.Split(',').Select(byte.Parse).ToArray();
+            byte[] encrypted;
+
+            using (Aes aes = Aes.Create())
+            {
+                aes.Key = key;
+                aes.IV = iv;
+                using (var encryptor = aes.CreateEncryptor(aes.Key, aes.IV))
+                using (var msEncrypt = new MemoryStream())
+                {
+                    using (var csEncrypt = new CryptoStream(msEncrypt, encryptor, CryptoStreamMode.Write))
+                    using (var swEncrypt = new StreamWriter(csEncrypt))
+                    {
+                        swEncrypt.Write(data);
+                    }
+                    encrypted = msEncrypt.ToArray();
+                }
+            }
+
+            StringBuilder hex = new StringBuilder(encrypted.Length * 2);
+            foreach (byte b in encrypted)
+                hex.AppendFormat("{0:x2}", b);
+            return hex.ToString();
         }
 
         private byte[] StringToByte(string encryptedData)
