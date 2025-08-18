@@ -47,7 +47,7 @@ namespace hpp_webhook.Controllers
                     jsonData["PAN"] = decrypted;
 
                     //for testing lang recommended for production to store in a secure location
-                    System.Web.HttpContext.Current.Application["LatestPAN"] = decrypted;
+                    System.Web.HttpContext.Current.Application["LatestPAN"] = jsonData;
                 }
 
                 return new HttpStatusCodeResult(200);
@@ -58,17 +58,43 @@ namespace hpp_webhook.Controllers
           
         }
 
+        [HttpPost]
+        public JsonResult Send(dynamic data)
+        {
+            try
+            {
+                if (data == null)
+                {
+                    throw new Exception("No data received.");
+                }
+
+                //send the data to client webhook url
+                //this is a placeholder for actual sending logic, e.g., using HttpClient to POST to a URL.
+
+                return new JsonResult { Data = new { success = true, message = "Data received successfully." }, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            }
+            catch (Exception ex)
+            {
+                return new JsonResult
+                {
+                    Data = new { success = false, message = "Error: " + ex.Message },
+                    JsonRequestBehavior = JsonRequestBehavior.AllowGet
+                };
+            }
+        }
+
         [HttpGet]
         public JsonResult GetLatestPan()
         {
-            // For testing lang
-            string pan = System.Web.HttpContext.Current.Application["LatestPAN"] as string;
-            if (!string.IsNullOrEmpty(pan))
+            // for testing lang
+            var panData = System.Web.HttpContext.Current.Application["LatestPAN"];
+            if (panData != null)
             {
                 System.Web.HttpContext.Current.Application.Remove("LatestPAN");
-                return Json(new { pan }, JsonRequestBehavior.AllowGet);
+                var jsonString = new JavaScriptSerializer().Serialize(panData);
+                return Json(new { result = jsonString }, JsonRequestBehavior.AllowGet);
             }
-            return Json(new { pan = (string)null }, JsonRequestBehavior.AllowGet);
+            return Json(new { result = (string)null }, JsonRequestBehavior.AllowGet);
         }
 
         private string decrypt(string data)

@@ -74,12 +74,29 @@
         function checkPanMatch() {
             $.get('@Url.Action("GetLatestPan", "Webhook")', function (data) {
                 var vin = localStorage.getItem('vin');
-                if (data.pan && vin && data.pan === vin) {
-                    matchFound = true;
-                    clearTimeout(expireTimerId);
-                    clearInterval(timerInterval);
-                    clearTimeout(timerId);
-                    $('#successModal').modal('show');
+                if (data && data.result && vin) {
+                    const obj = JSON.parse(data.result);
+
+                    if (obj.PAN === vin) {
+                        matchFound = true;
+                        clearTimeout(expireTimerId);
+                        clearInterval(timerInterval);
+                        clearTimeout(timerId);
+                        $('#successModal').modal('show');
+
+                        //if nagmatch then send the webhook response sa other client
+                        $.ajax({
+                            url: '@Url.Action("Send", "Webhook")',
+                            type: 'POST',
+                            data: obj,
+                            success: function (response) {
+                                console.log('Webhook sent:', response);
+                            },
+                            error: function (xhr, status, error) {
+                                console.error('Error sending webhook:', error);
+                            }
+                        });
+                    }
                 } else {
                     timerId = setTimeout(checkPanMatch, 2000); // check every 2 seconds if may updated na PAN
                 }
@@ -99,6 +116,8 @@
             startCountdown();
             checkPanMatch();
         });
+
+
     </script>
 
 }
